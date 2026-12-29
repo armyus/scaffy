@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Scaffy - Active Reading Companion</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.8;
+      background: #fdfbf7;
+      color: #2e2b29;
+      margin: 0;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 2.2rem;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      color: #7a736e;
+      margin-bottom: 24px;
+    }
+    .instructions-box {
+      background: #f1ede7;
+      border-radius: 8px;
+      padding: 12px 18px;
+      margin-bottom: 30px;
+      font-size: 0.95rem;
+      color: #57534e;
+    }
+    p {
+      font-size: 1.15rem;
+      padding: 18px;
+      border-radius: 8px;
+      transition: all 0.25s ease;
+      cursor: text;
+    }
+    p:hover {
+      background: #f7f2ea;
+    }
+    p.active-hover {
+      background: #f2e9dc;
+      box-shadow: 0 0 0 2px #d6c8b4;
+    }
+
+    /* --- The New Pedagogical Scaffold Card --- */
+    .scaffold-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 5px solid #6366f1;
+      padding: 22px;
+      margin: 20px 0;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      animation: popIn 0.3s ease-out;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .concept-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #1e1b4b;
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 3px 8px;
+      background: #eef2ff;
+      color: #4f46e5;
+      border-radius: 4px;
+    }
+    .section-block {
+      margin-bottom: 12px;
+    }
+    .section-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .analogy-text {
+      font-size: 1rem;
+      color: #334155;
+      line-height: 1.6;
+    }
+    .example-box {
+      background: #f8fafc;
+      border-left: 3px solid #0284c7;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      color: #0369a1;
+      border-radius: 4px;
+    }
+    .code-block {
+      background: #0f172a;
+      color: #38bdf8;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin-top: 4px;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Attention Is All You Need</h1>
+    <div class="subtitle">Active Reading Environment • Scaffy AI Companion</div>
+
+    <div class="instructions-box">
+      🎯 <strong>To trigger Scaffy:</strong>
+      <br>• <strong>Hover:</strong> Keep cursor on a paragraph for <strong>4s</strong>.
+      <br>• <strong>Highlight:</strong> Double-click/highlight any technical phrase like <em>"compatibility function"</em> or <em>"dot products"</em>.
+    </div>
+
+    <p data-pid="1">
+      The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder.
+    </p>
+
+    <p data-pid="2">
+      An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors. The output is computed as a weighted sum of the values, where the weight assigned to each value is computed by a compatibility function of the query with the corresponding key.
+    </p>
+
+    <p data-pid="3">
+      We compute the matrix of outputs as: Attention(Q, K, V) = softmax(Q * K^T / sqrt(d_k)) * V. We compute the dot products of the query with all keys, divide each by the square root of the dimension of the keys, and apply a softmax function to obtain the weights on the values.
+    </p>
+  </div>
+
+  <script>
+    const evaluatedKeys = new Set();
+    let hoverTimer = null;
+    let hoverStartTime = 0;
+    const HOVER_THRESHOLD_MS = 4000;
+
+    // Constructs the new 3-tier pedagogical card
+    function renderPedagogicalCard(data, targetElement) {
+      if (targetElement.nextElementSibling && targetElement.nextElementSibling.classList.contains("scaffold-card")) {
+        return;
+      }
+
+      const card = document.createElement("div");
+      card.className = "scaffold-card";
+
+      card.innerHTML = `
+        <div class="card-header">
+          <div class="concept-title">✨ ${data.concept_name || "Concept Breakdown"}</div>
+          <div class="badge">Scaffy Scaffolding</div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-label">💡 Intuitive Analogy</div>
+          <div class="analogy-text">${data.analogy || "No analogy available."}</div>
+        </div>
+
+        ${data.example ? `
+          <div class="section-block">
+            <div class="section-label">🎯 Concrete Example</div>
+            <div class="example-box">${data.example}</div>
+          </div>
+        ` : ""}
+
+        ${data.code ? `
+          <div class="section-block">
+            <div class="section-label">💻 Micro Implementation</div>
+            <pre class="code-block"><code>${data.code}</code></pre>
+          </div>
+        ` : ""}
+      `;
+
+      targetElement.after(card);
+    }
+
+    async function sendTelemetry(text, dwellSecs, triggerType, targetElement, cacheKey) {
+      try {
+        const res = await fetch("http://127.0.0.1:8000/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: text,
+            dwell_time: dwellSecs,
+            trigger_type: triggerType
+          })
+        });
+
+        const data = await res.json();
+        if (data.is_confused) {
+          renderPedagogicalCard(data, targetElement);
+        }
+      } catch (err) {
+        console.error("Sensor error:", err);
+      }
+    }
+
+    // 1. HOVER SENSOR
+    const paragraphs = document.querySelectorAll("p[data-pid]");
+    paragraphs.forEach(p => {
+      p.addEventListener("mouseenter", () => {
+        p.classList.add("active-hover");
+        hoverStartTime = Date.now();
+        clearTimeout(hoverTimer);
+
+        hoverTimer = setTimeout(() => {
+          const pid = p.getAttribute("data-pid");
+          if (!evaluatedKeys.has(pid)) {
+            evaluatedKeys.add(pid);
+            const dwellSecs = (Date.now() - hoverStartTime) / 1000;
+            sendTelemetry(p.textContent.trim(), dwellSecs, "cursor_dwell", p, pid);
+          }
+        }, HOVER_THRESHOLD_MS);
+      });
+
+      p.addEventListener("mouseleave", () => {
+        p.classList.remove("active-hover");
+        clearTimeout(hoverTimer);
+      });
+    });
+
+    // 2. HIGHLIGHT SENSOR
+    let selectionTimeout = null;
+    document.addEventListener("selectionchange", () => {
+      clearTimeout(selectionTimeout);
+      selectionTimeout = setTimeout(() => {
+        const selection = window.getSelection();
+        const selectedText = selection.toString().trim();
+
+        if (selectedText.length > 3) {
+          const parentParagraph = selection.anchorNode.parentElement.closest("p");
+          if (parentParagraph && !evaluatedKeys.has(selectedText)) {
+            evaluatedKeys.add(selectedText);
+            sendTelemetry(
+              `The reader highlighted the term "${selectedText}" in this context: "${parentParagraph.textContent.trim()}"`,
+              2.0,
+              "text_highlight",
+              parentParagraph,
+              selectedText
+            );
+          }
+        }
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
