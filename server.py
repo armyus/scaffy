@@ -1,27 +1,36 @@
 import json
+import logging
+import os
+import urllib.error
 import urllib.request
 import time
 import re
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 app = FastAPI()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+OLLAMA_ENDPOINT = os.getenv(
+    "OLLAMA_ENDPOINT",
+    "http://127.0.0.1:11434/api/generate"
 )
-
-OLLAMA_ENDPOINT = "http://localhost:11434/api/generate"
+OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
+logger = logging.getLogger(__name__)
 
 current_pet_state = {
     "state": "idle",
     "message": "Observing reading flow..."
 }
+
+@app.get("/", include_in_schema=False)
+def get_index():
+    return FileResponse(Path(__file__).with_name("index.html"))
+
+@app.get("/health", include_in_schema=False)
+def get_health():
+    return {"status": "ok"}
 
 @app.get("/pet-status")
 def get_pet_status():
@@ -58,7 +67,7 @@ class TelemetryData(BaseModel):
 def safe_extract_json(raw_text: str) -> dict:
     try:
         return json.loads(raw_text)
-    except Exception:
+    except json.JSONDecodeError:
         match = re.search(r"\{.*\}", raw_text, re.DOTALL)
         if match:
             return json.loads(match.group(0))
@@ -67,7 +76,11 @@ def safe_extract_json(raw_text: str) -> dict:
 @app.post("/analyze")
 def analyze(data: TelemetryData):
     global current_pet_state
-    print(f"\n📡 [Sensor Received] Dwell: {data.dwell_time:.1f}s | Type: {data.trigger_type}")
+    logger.info(
+        "Sensor received: dwell=%.1fs trigger=%s",
+        data.dwell_time,
+        data.trigger_type
+    )
 
     if len(data.text.strip()) < 15:
         return {"is_confused": False}
@@ -102,23 +115,40 @@ def analyze(data: TelemetryData):
 
     start = time.time()
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SECONDS) as resp:
             result = json.loads(resp.read().decode("utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("Ollama response was not a JSON object")
         
         elapsed = time.time() - start
-        print(f"⚡ [Brain Finished] in {elapsed:.2f}s")
-        
-        parsed = safe_extract_json(result["response"])
+        logger.info("Model finished in %.2fs", elapsed)
+
+        model_response = result.get("response")
+        if not isinstance(model_response, str):
+            raise ValueError("Ollama response did not contain text")
+        parsed = safe_extract_json(model_response)
         
         current_pet_state = {
             "state": "alert",
             "message": f"Explained: {parsed.get('concept_name', 'Concept')}!"
         }
         return parsed
-    except Exception as e:
-        print(f"⚠️ Error: {e}")
-        current_pet_state = {"state": "idle", "message": "Observing reading flow..."}
-        return {"is_confused": False}
+    except (
+        urllib.error.URLError,
+        TimeoutError,
+        json.JSONDecodeError,
+        KeyError,
+        ValueError
+    ) as exc:
+        logger.exception("Ollama analysis failed")
+        current_pet_state = {
+            "state": "error",
+            "message": "AI service unavailable"
+        }
+        raise HTTPException(
+            status_code=502,
+            detail="Could not get a valid response from Ollama. Check the Ollama service and model."
+        ) from exc
 
 if __name__ == "__main__":
     import uvicorn

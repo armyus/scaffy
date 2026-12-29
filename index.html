@@ -32,6 +32,11 @@
       font-size: 0.95rem;
       color: #57534e;
     }
+    .service-status {
+      margin: -14px 0 20px;
+      color: #b91c1c;
+      font-size: 0.95rem;
+    }
     p {
       font-size: 1.15rem;
       padding: 18px;
@@ -133,6 +138,7 @@
       <br>• <strong>Hover:</strong> Keep cursor on a paragraph for <strong>4s</strong>.
       <br>• <strong>Highlight:</strong> Double-click/highlight any technical phrase like <em>"compatibility function"</em> or <em>"dot products"</em>.
     </div>
+    <div id="service-status" class="service-status" role="alert" hidden></div>
 
     <p data-pid="1">
       The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder.
@@ -153,6 +159,16 @@
     let hoverStartTime = 0;
     const HOVER_THRESHOLD_MS = 4000;
 
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[character]);
+    }
+
     // Constructs the new 3-tier pedagogical card
     function renderPedagogicalCard(data, targetElement) {
       if (targetElement.nextElementSibling && targetElement.nextElementSibling.classList.contains("scaffold-card")) {
@@ -164,26 +180,26 @@
 
       card.innerHTML = `
         <div class="card-header">
-          <div class="concept-title">✨ ${data.concept_name || "Concept Breakdown"}</div>
+          <div class="concept-title">✨ ${escapeHtml(data.concept_name || "Concept Breakdown")}</div>
           <div class="badge">Scaffy Scaffolding</div>
         </div>
 
         <div class="section-block">
           <div class="section-label">💡 Intuitive Analogy</div>
-          <div class="analogy-text">${data.analogy || "No analogy available."}</div>
+          <div class="analogy-text">${escapeHtml(data.analogy || "No analogy available.")}</div>
         </div>
 
         ${data.example ? `
           <div class="section-block">
             <div class="section-label">🎯 Concrete Example</div>
-            <div class="example-box">${data.example}</div>
+            <div class="example-box">${escapeHtml(data.example)}</div>
           </div>
         ` : ""}
 
         ${data.code ? `
           <div class="section-block">
             <div class="section-label">💻 Micro Implementation</div>
-            <pre class="code-block"><code>${data.code}</code></pre>
+            <pre class="code-block"><code>${escapeHtml(data.code)}</code></pre>
           </div>
         ` : ""}
       `;
@@ -192,8 +208,12 @@
     }
 
     async function sendTelemetry(text, dwellSecs, triggerType, targetElement, cacheKey) {
+      const status = document.getElementById("service-status");
+      status.hidden = true;
+      status.textContent = "";
+
       try {
-        const res = await fetch("http://127.0.0.1:8000/analyze", {
+        const res = await fetch("/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -203,12 +223,21 @@
           })
         });
 
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.detail || `Request failed (${res.status})`);
+        }
+
         const data = await res.json();
         if (data.is_confused) {
           renderPedagogicalCard(data, targetElement);
         }
       } catch (err) {
         console.error("Sensor error:", err);
+        status.textContent = err instanceof Error
+          ? err.message
+          : "Scaffy could not reach the AI service.";
+        status.hidden = false;
       }
     }
 

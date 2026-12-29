@@ -1,0 +1,11 @@
+.git
+.qodo
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+*.gguf
+*.bin
+.env
+scaffy/
